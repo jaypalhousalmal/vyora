@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VYORA</title>
+<meta name="claude:search" content="VYORA का चलने वाला नमूना: छोटे वीडियो और दुकान वाला मोबाइल ऐप। टैब बदलें, वीडियो चुनकर देखें और दुकानदार से नमूना चैट करें।">
+<style>
+:root{--bg:#f6f4fc;--card:#fff;--ink:#17123a;--brand:#2a1390;--accent:#ff8a00;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#100c24;--card:#1d1740;--ink:#f1eeff;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#100c24;--card:#1d1740;--ink:#f1eeff;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;padding-bottom:80px}
+header{background:var(--brand);color:#fff;padding:16px;font-size:24px;font-weight:800;text-align:center}
+header b{color:var(--accent)}
+main{max-width:480px;margin:auto;padding:12px}
+h2{font-size:17px}
+.hero,.box{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px}
+.hero{background:linear-gradient(135deg,#176b2c,#2a1390);color:#fff;font-size:28px;font-weight:800;padding:34px 16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid .box{text-align:center;font-size:13px}
+.ico{font-size:36px;display:block}
+button,.pick{font:inherit;cursor:pointer;border:0;border-radius:10px;background:var(--brand);color:#fff;padding:10px 14px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;color:var(--ink);font-size:12px;padding:10px 0}
+nav button[aria-current=page]{color:var(--accent);font-weight:700}
+video{width:100%;max-height:50vh;margin-top:10px}
+textarea,input{font:inherit;width:100%;padding:10px;margin:8px 0;border-radius:10px;border:1px solid #888;background:var(--card);color:var(--ink)}
+</style>
+</head>
+<body>
+<header>VY<b>▶</b>RA</header>
+<main id="m"></main>
+<nav id="n"></nav>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {getFirestore,collection,doc,addDoc,updateDoc,onSnapshot,query,orderBy,limit,serverTimestamp,arrayUnion,arrayRemove} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyBuuVJJK3bJzU5n6jw_g09LReUAQ2HiwaM",authDomain:"vyora-860c5.firebaseapp.com",projectId:"vyora-860c5",storageBucket:"vyora-860c5.firebasestorage.app",messagingSenderId:"1016561199792",appId:"1:1016561199792:web:83612817528baef640e975"});
+const auth=getAuth(app),db=getFirestore(app);
+let cur="home",stop=[];
+const card=(i,t)=>`<div class="box"><span class="ico">${i}</span>${t}</div>`;
+const shop=(i,n,p)=>`<div class="box"><span class="ico">${i}</span><h2>${n}</h2><p>${p}</p><button onclick="chat('${n}')">दुकानदार से बात करें</button></div>`;
+const pages={
+feed:['👥','कम्युनिटी',`<div class="box"><textarea id="pt" maxlength="500" placeholder="कुछ लिखें या YouTube वीडियो का लिंक डालें"></textarea><button id="pb">पोस्ट करें</button><p id="pe" role="alert"></p></div><div id="list">लोड हो रहा है…</div>`],
+home:['🏠','होम',`<div class="hero">खेती में नया जुगाड़ 🌾</div><h2>🔥 ट्रेंडिंग वीडियो (नमूना)</h2><div class="grid">${card('🐕','125K')+card('🏰','210K')+card('👩','98K')}</div><h2>🛍️ बिज़नेस और शॉपिंग</h2><div class="grid">${card('📱','मोबाइल ₹12,999 से')+card('👗','साड़ी ₹499 से')+card('🍹','मिक्सर 50% छूट')}</div>`],
+video:['🎬','वीडियो',card('▶️','खेती में नया जुगाड़')+card('▶️','गाँव की सुबह')],
+up:['➕','अपलोड',`<div class="box"><h2>अपना वीडियो चुनें</h2><label class="pick">वीडियो चुनें<input type="file" accept="video/*" hidden onchange="show(this)"></label><video id="v" controls playsinline hidden></video><p>यह नमूना है, वीडियो कहीं अपलोड नहीं होता।</p></div>`],
+shop:['🛒','शॉप',shop('📱','मोबाइल की दुकान','₹12,999 से')+shop('👗','साड़ी की दुकान','₹499 से')],
+me:['👤','प्रोफ़ाइल',`<div class="box"><span class="ico">👤</span><h2>आपका नाम</h2><p>0 वीडियो, 0 कमाई</p></div>`]};
+function go(k){stop.forEach(f=>f());stop=[];cur=k;m.innerHTML=pages[k][2];n.innerHTML=Object.entries(pages).map(([id,p])=>`<button onclick="go('${id}')" ${id==k?'aria-current="page"':''}>${p[0]}<br>${p[1]}</button>`).join('');scrollTo(0,0);if(k=='feed')feed();if(k=='me')me()}
+const el=(t,x,p)=>{const e=document.createElement(t);e.textContent=x;p.append(e);return e};
+const fail=e=>{const x=document.getElementById('pe')||document.getElementById('er');if(x)x.textContent='दिक्कत: '+(e.code||e.message)};
+function me(){m.innerHTML='';const d=el('div','',m);d.className='box';el('h2',auth.currentUser.displayName||'सदस्य',d);el('p',auth.currentUser.email||'',d);el('button','लॉगआउट',d).onclick=()=>signOut(auth)}
+function feed(){
+document.getElementById('pb').onclick=async()=>{const t=document.getElementById('pt'),text=t.value.trim();if(!text)return;t.value='';try{await addDoc(collection(db,'posts'),{uid:auth.currentUser.uid,name:auth.currentUser.displayName||'सदस्य',text,likes:[],time:serverTimestamp()})}catch(e){t.value=text;fail(e)}};
+const list=document.getElementById('list'),boxes=new Map();
+stop.push(onSnapshot(query(collection(db,'posts'),orderBy('time','desc'),limit(30)),snap=>{
+if(!boxes.size)list.textContent=snap.empty?'अभी कोई पोस्ट नहीं।':'';
+snap.docs.forEach(s=>{const p=s.data();let x=boxes.get(s.id);
+if(!x){const d=document.createElement('div');d.className='box';el('b',p.name,d);el('p',p.text,d);
+const y=p.text.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);if(y){const f=el('iframe','',d);f.src='https://www.youtube.com/embed/'+y[1];f.style.cssText='width:100%;aspect-ratio:16/9;border:0';f.allowFullscreen=true}
+const like=el('button','',d),open=el('button','💬 कमेंट',d),cm=el('div','',d);
+open.onclick=()=>{open.disabled=true;comments(s.id,cm)};
+x={d,like};boxes.set(s.id,x);const next=snap.docs[snap.docs.indexOf(s)+1];const nb=next&&boxes.get(next.id);nb?list.insertBefore(d,nb.d):list.append(d)}
+const mine=p.likes.includes(auth.currentUser.uid);x.like.textContent=(mine?'❤️ ':'🤍 ')+p.likes.length;
+x.like.onclick=()=>updateDoc(s.ref,{likes:(mine?arrayRemove:arrayUnion)(auth.currentUser.uid)}).catch(fail)});
+},fail))}
+function comments(id,box){const l=el('div','',box),i=el('input','',box);i.placeholder='कमेंट लिखें';i.maxLength=300;const c=collection(db,'posts',id,'comments');
+el('button','भेजें',box).onclick=()=>{const text=i.value.trim();if(!text)return;i.value='';addDoc(c,{uid:auth.currentUser.uid,name:auth.currentUser.displayName||'सदस्य',text,time:serverTimestamp()}).catch(fail)};
+stop.push(onSnapshot(query(c,orderBy('time')),s=>{l.innerHTML='';s.forEach(d=>el('p',d.data().name+': '+d.data().text,l))},fail))}
+function show(i){const v=document.getElementById('v');if(i.files[0]){v.src=URL.createObjectURL(i.files[0]);v.hidden=false}}
+function chat(name){m.innerHTML=`<div class="box"><h2>${name}</h2><div id="log"><p>नमस्ते! क्या चाहिए? (नमूना चैट)</p></div><input id="t" placeholder="संदेश लिखें"><button onclick="send()">भेजें</button></div>`}
+function send(){const i=document.getElementById('t');if(!i.value.trim())return;const p=document.createElement('p');p.textContent='आप: '+i.value;document.getElementById('log').append(p);i.value=''}
+function login(){stop.forEach(f=>f());stop=[];n.innerHTML='';m.innerHTML='<div class="box"><h2>VYORA में लॉगिन करें</h2><button id="g">Google से लॉगिन करें</button><p id="er" role="alert"></p></div>';document.getElementById('g').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(fail)}
+Object.assign(window,{go,show,chat,send});
+onAuthStateChanged(auth,u=>u?go('home'):login());
+</script>
+</body>
+</html>
